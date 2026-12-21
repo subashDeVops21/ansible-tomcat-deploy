@@ -1,0 +1,4 @@
+- name: Install OpenJDK 17
+  ansible.builtin.package:
+    name: "{{ 'java-17-openjdk-headless' if ansible_os_family == 'RedHat' else 'openjdk-17-jre-headless' }}"
+    state: present

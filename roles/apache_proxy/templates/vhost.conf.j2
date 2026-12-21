@@ -1,0 +1,24 @@
+<VirtualHost *:80>
+    ServerName {{ server_name }}
+    RewriteEngine On
+    RewriteRule ^(.*)$ https://%{HTTP_HOST}$1 [R=301,L]
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName {{ server_name }}
+
+    SSLEngine on
+    SSLCertificateFile {{ ssl_cert_path }}
+    SSLCertificateKeyFile {{ ssl_key_path }}
+    SSLProtocol -all +TLSv1.2 +TLSv1.3
+
+    Header always set Strict-Transport-Security "max-age=31536000"
+    Header always set X-Content-Type-Options "nosniff"
+
+    ProxyPreserveHost On
+    ProxyPass        {{ app_context }} http://127.0.0.1:{{ tomcat_port }}{{ app_context }} timeout=60
+    ProxyPassReverse {{ app_context }} http://127.0.0.1:{{ tomcat_port }}{{ app_context }}
+
+    ErrorLog logs/{{ app_name }}_error.log
+    CustomLog logs/{{ app_name }}_access.log combined
+</VirtualHost>

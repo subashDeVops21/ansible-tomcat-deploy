@@ -1,0 +1,70 @@
+- name: Fail early if no version was given
+  ansible.builtin.assert:
+    that: app_version is defined
+    fail_msg: "Pass the version: -e app_version=1.2.3"
+
+- name: Releases folder
+  ansible.builtin.file:
+    path: /opt/releases/{{ app_name }}
+    state: directory
+    owner: tomcat
+    mode: "0755"
+
+- name: Download WAR from Nexus
+  ansible.builtin.get_url:
+    url: "{{ nexus_url }}/{{ nexus_group_path }}/{{ app_name }}/{{ app_version }}/{{ app_name }}-{{ app_version }}.war"
+    dest: "/opt/releases/{{ app_name }}/{{ app_name }}-{{ app_version }}.war"
+    url_username: "{{ nexus_user }}"
+    url_password: "{{ nexus_password }}"
+    force_basic_auth: true
+    owner: tomcat
+    mode: "0644"
+
+- name: Remember the currently deployed version
+  ansible.builtin.stat:
+    path: "{{ tomcat_home }}/webapps/{{ app_name }}.war"
+  register: current_war
+
+- name: Back up current WAR
+  ansible.builtin.copy:
+    src: "{{ tomcat_home }}/webapps/{{ app_name }}.war"
+    dest: "/opt/releases/{{ app_name }}/previous.war"
+    remote_src: true
+    owner: tomcat
+  when: current_war.stat.exists
+
+- name: Deploy new WAR and check health, roll back on failure
+  block:
+    - name: Copy WAR into webapps
+      ansible.builtin.copy:
+        src: "/opt/releases/{{ app_name }}/{{ app_name }}-{{ app_version }}.war"
+        dest: "{{ tomcat_home }}/webapps/{{ app_name }}.war"
+        remote_src: true
+        owner: tomcat
+
+    - name: Wait for the app to answer
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ tomcat_port }}{{ app_context }}/health"
+        status_code: 200
+      register: health
+      retries: 12
+      delay: 10
+      until: health.status == 200
+
+  rescue:
+    - name: Roll back to previous WAR
+      ansible.builtin.copy:
+        src: "/opt/releases/{{ app_name }}/previous.war"
+        dest: "{{ tomcat_home }}/webapps/{{ app_name }}.war"
+        remote_src: true
+        owner: tomcat
+      when: current_war.stat.exists
+
+    - name: Stop the play for this host
+      ansible.builtin.fail:
+        msg: "Version {{ app_version }} failed the health check on {{ inventory_hostname }}, rolled back."
+
+- name: Keep only the last 5 releases
+  ansible.builtin.shell: |
+    ls -1t /opt/releases/{{ app_name }}/{{ app_name }}-*.war | tail -n +6 | xargs -r rm -f
+  changed_when: false

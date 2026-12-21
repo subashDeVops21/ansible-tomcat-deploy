@@ -1,0 +1,15 @@
+tomcat_version: 10.1.31
+tomcat_home: /opt/tomcat
+tomcat_port: 8080
+tomcat_xms: 512m
+tomcat_xmx: 1024m
+
+app_name: inventory
+app_context: /inventory
+server_name: inventory.example.com
+ssl_cert_path: /etc/pki/tls/certs/inventory.crt
+ssl_key_path: /etc/pki/tls/private/inventory.key
+
+nexus_url: https://nexus.example.com/repository/maven-releases
+nexus_group_path: com/demo
+# nexus_user / nexus_password live in group_vars/vault.yml (ansible-vault)

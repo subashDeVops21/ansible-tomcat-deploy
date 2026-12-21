@@ -1,0 +1,32 @@
+- name: Install Apache HTTP Server
+  ansible.builtin.package:
+    name: "{{ ['httpd', 'mod_ssl'] if ansible_os_family == 'RedHat' else ['apache2'] }}"
+    state: present
+
+- name: Enable proxy modules (Ubuntu)
+  when: ansible_os_family == 'Debian'
+  community.general.apache2_module:
+    name: "{{ item }}"
+    state: present
+  loop: [proxy, proxy_http, ssl, headers, rewrite]
+  notify: reload apache
+
+- name: Virtual host
+  ansible.builtin.template:
+    src: vhost.conf.j2
+    dest: "{{ '/etc/httpd/conf.d/' if ansible_os_family == 'RedHat' else '/etc/apache2/sites-enabled/' }}{{ app_name }}.conf"
+    mode: "0644"
+  notify: reload apache
+
+- name: Allow Apache to connect to Tomcat (SELinux)
+  when: ansible_os_family == 'RedHat' and ansible_selinux.status == 'enabled'
+  ansible.posix.seboolean:
+    name: httpd_can_network_connect
+    state: true
+    persistent: true
+
+- name: Start Apache
+  ansible.builtin.service:
+    name: "{{ 'httpd' if ansible_os_family == 'RedHat' else 'apache2' }}"
+    state: started
+    enabled: true

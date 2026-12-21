@@ -1,0 +1,8 @@
+- name: Rolling deploy
+  hosts: tomcat
+  become: true
+  serial: 1
+  vars_files:
+    - group_vars/vault.yml
+  roles:
+    - app_deploy

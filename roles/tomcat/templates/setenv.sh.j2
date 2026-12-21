@@ -1,0 +1,2 @@
+export CATALINA_PID="{{ tomcat_home }}/temp/tomcat.pid"
+export JAVA_OPTS="-Xms{{ tomcat_xms }} -Xmx{{ tomcat_xmx }} -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom"

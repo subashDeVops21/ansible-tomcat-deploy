@@ -1,0 +1,7 @@
+- name: Prepare Tomcat servers
+  hosts: tomcat
+  become: true
+  roles:
+    - java
+    - tomcat
+    - apache_proxy
